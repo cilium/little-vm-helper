@@ -105,17 +105,6 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Bound a stalled apt mirror
-      if: ${{ (inputs.provision == 'true' && inputs.install-dependencies == 'true') || inputs.derive-dependency-list-sha == 'true' }}
-      shell: bash
-      run: |
-        # apt fails over on error, never on slowness, so a stall needs a deadline.
-        sudo tee /etc/apt/apt.conf.d/99lvh-mirror-timeout > /dev/null <<'EOF'
-        Acquire::http::Timeout "20";
-        Acquire::https::Timeout "20";
-        Acquire::Retries "3";
-        EOF
-        apt-config dump | grep -E 'Acquire::(http|https)::Timeout|Acquire::Retries'
     - name: Deprioritize slow Azure apt mirrors
       if: ${{ (inputs.provision == 'true' && inputs.install-dependencies == 'true') || inputs.derive-dependency-list-sha == 'true' }}
       shell: bash
