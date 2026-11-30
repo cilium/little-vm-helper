@@ -122,6 +122,29 @@ runs:
           echo "Using mirrors:"
           cat /etc/apt/apt-mirrors.txt
         fi
+    - name: Drop stalled apt mirrors
+      if: ${{ (inputs.provision == 'true' && inputs.install-dependencies == 'true') || inputs.derive-dependency-list-sha == 'true' }}
+      shell: bash
+      run: |
+        # apt pays a stalled mirror's timeout on every file, so drop the mirrors that cannot serve InRelease.
+        mirrors=/etc/apt/apt-mirrors.txt
+        [ -f "$mirrors" ] || exit 0
+        codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+        reachable=$(mktemp)
+        while IFS= read -r line || [ -n "$line" ]; do
+          url=${line%%[[:space:]]*}
+          if [ -z "$url" ] || curl -fsS -m 5 -o /dev/null "${url%/}/dists/${codename}/InRelease"; then
+            printf '%s\n' "$line" >> "$reachable"
+          else
+            echo "::warning::Dropping apt mirror ${url}, it did not serve InRelease within 5 s"
+          fi
+        done < "$mirrors"
+        if grep -q '[^[:space:]]' "$reachable"; then
+          sudo cp "$reachable" "$mirrors"
+        fi
+        rm -f "$reachable"
+        echo "Using mirrors:"
+        cat "$mirrors"
     - name: Find LVH cli
       if: ${{ inputs.provision == 'true' || inputs.derive-dependency-list-sha == 'true' }}
       id: find-lvh-cli
